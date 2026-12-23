@@ -1,0 +1,2 @@
+reservation_id,guest_id,guest_name,unit_id,unit_name,unit_type,concierge_id,nights,total_fee_rp,deposit_held_rp,damage_penalty_rp,status,created_at
+RES-001,GST-001,Natanael Malangkaemba,SE-001,Bunaken Solar Garden Villa,solar_eco,CNC-001,4,5680000.00,1704000.00,0.00,ACTIVE,2026-12-23T11:04:32

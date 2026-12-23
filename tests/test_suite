@@ -1,0 +1,208 @@
+"""Pengujian otomatis 14 skenario fungsional, 7 pilar PBO, dan edge cases."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import sys
+import tempfile
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(BASE_DIR))
+
+from exceptions.custom_exceptions import (
+    ConciergeUnavailableError,
+    DataCorruptionError,
+    DuplicateEntityError,
+    InsufficientDepositError,
+    InvalidNightCountRollbackError,
+    InvalidReservationStateError,
+    InvalidUnitCodeError,
+    NegativeValueError,
+    UnitUnavailableError,
+    ValidationError,
+)
+from models.base import AccommodationUnit, FacilitySpec, Person
+from models.domain import Concierge, Guest, Reservation, SolarEcoUnit, StandardGridUnit
+from models.services import ResortBookingService
+from storage.persistence import JsonResortStorage
+
+
+def run_all_tests() -> list[tuple[int, str, str]]:
+    results: list[tuple[int, str, str]] = []
+
+    def record(num: int, name: str, ok: bool) -> None:
+        if not ok:
+            raise AssertionError(f"Skenario {num} GAGAL: {name}")
+        results.append((num, name, "LULUS"))
+
+    # 1. Instansiasi langsung kelas abstrak
+    blocked = 0
+    for cls in (AccommodationUnit, Person, FacilitySpec):
+        try:
+            cls()  # type: ignore[abstract, call-arg]
+        except TypeError:
+            blocked += 1
+    record(1, "Instansiasi langsung ABC ditolak TypeError", blocked == 3)
+
+    # 2. Validasi kode unit
+    ok_valid = (
+        AccommodationUnit.validate_unit_code("ECO-101 A")
+        and AccommodationUnit.validate_unit_code("STD-204 B")
+        and AccommodationUnit.validate_unit_code("VLA-901 P")
+    )
+    ok_invalid = (
+        not AccommodationUnit.validate_unit_code("ECO-012 A")
+        and not AccommodationUnit.validate_unit_code("ECO101A")
+        and not AccommodationUnit.validate_unit_code("RM-99")
+    )
+    record(2, "Validasi kode unit via @staticmethod", ok_valid and ok_invalid)
+
+    # 3. Instansiasi cepat @classmethod create_presidential_suite()
+    eco_p = SolarEcoUnit.create_presidential_suite("SE-P1", "VLA-901 P", "Sunset Eco Pres")
+    grd_p = StandardGridUnit.create_presidential_suite("GH-P1", "STD-902 P", "Sky Grid Pres")
+    record(
+        3,
+        "Factory @classmethod create_presidential_suite()",
+        eco_p.tier == "Presidential" and grd_p.tier == "Presidential",
+    )
+
+    # 4. Verifikasi Composition internal
+    record(
+        4,
+        "Komponen internal Composition terbentuk di konstruktor",
+        eco_p.power_spec.solar_kwp == 12.0 and grd_p.hvac_spec.hvac_btu == 36_000,
+    )
+
+    # 5. Proteksi Name Mangling
+    mangled_blocked = False
+    try:
+        _ = eco_p.__total_nights_occupied  # type: ignore[attr-defined]
+    except AttributeError:
+        mangled_blocked = True
+    record(
+        5,
+        "Proteksi Name Mangling __total_nights_occupied",
+        mangled_blocked and "_AccommodationUnit__total_nights_occupied" in eco_p.__dict__,
+    )
+
+    # 6. Setter menolak negatif, bool, & rollback malam
+    neg_ok = bool_ok = rb_ok = False
+    try:
+        eco_p.total_nights_occupied = -5
+    except NegativeValueError:
+        neg_ok = True
+    try:
+        eco_p.total_nights_occupied = True  # type: ignore[assignment]
+    except ValidationError:
+        bool_ok = True
+    eco_p.record_stay(10)
+    try:
+        eco_p.total_nights_occupied = 4
+    except InvalidNightCountRollbackError:
+        rb_ok = True
+    record(6, "Setter menolak nilai negatif, bool, & rollback", neg_ok and bool_ok and rb_ok)
+
+    # 7. Setter deposit menolak negatif
+    g = Guest("G-1", "Natanael Malangkaemba", "081243001122", "7171021203050001", 10_000_000.0)
+    dep_ok = False
+    try:
+        g.deposit_balance = -50000
+    except NegativeValueError:
+        dep_ok = True
+    record(7, "Setter deposit menolak angka negatif", dep_ok)
+
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        storage = JsonResortStorage(Path(tmp_dir) / "test.json")
+        svc = ResortBookingService(storage=storage, auto_save=True)
+        svc.register_unit(SolarEcoUnit("SE-1", "ECO-101 A", "Bunaken Villa", "Deluxe", 1_250_000, 2, 5.5, 12.0))
+        svc.register_guest(g)
+        c = Concierge("C-1", "Daniel Rantung", "081355667788", "HOSP-01", 250_000.0)
+        svc.register_concierge(c)
+
+        # 8. Blokir duplikasi ID & kode unit
+        dup_ok = False
+        try:
+            svc.register_unit(SolarEcoUnit("SE-2", "ECO-101 A", "Duplikat", "Deluxe", 1_000_000, 2, 4.0, 10.0))
+        except DuplicateEntityError:
+            dup_ok = True
+        record(8, "Pemblokiran duplikasi ID & kode unit", dup_ok)
+
+        # 9. Deposit kurang & rollback atomik
+        bal_before = g.deposit_balance
+        ins_ok = False
+        try:
+            svc.create_reservation("G-1", "SE-1", nights=3, concierge_id="C-1", deposit_override=100_000.0)
+        except InsufficientDepositError:
+            ins_ok = True
+        record(
+            9,
+            "Deposit kurang & rollback atomik transaksi",
+            ins_ok
+            and g.deposit_balance == bal_before
+            and svc.get_unit("SE-1").is_available
+            and svc.get_concierge("C-1").is_available,
+        )
+
+        # 10. Double booking unit & concierge diblokir
+        res = svc.create_reservation("G-1", "SE-1", nights=3, concierge_id="C-1")
+        u_blk = c_blk = False
+        try:
+            svc.create_reservation("G-1", "SE-1", nights=2)
+        except UnitUnavailableError:
+            u_blk = True
+        svc.register_unit(StandardGridUnit("GH-1", "STD-201 A", "Bay Room", "Standard", 850_000, 2, 12_000))
+        try:
+            svc.create_reservation("G-1", "GH-1", nights=2, concierge_id="C-1")
+        except ConciergeUnavailableError:
+            c_blk = True
+        record(10, "Pemblokiran double booking unit & concierge", u_blk and c_blk)
+
+        # 11. Check-out dengan denda & blokir aksi ulang
+        refund = svc.complete_reservation(res.reservation_id, actual_nights=3, damage_penalty=100_000.0)
+        st_blk = False
+        try:
+            svc.cancel_reservation(res.reservation_id)
+        except InvalidReservationStateError:
+            st_blk = True
+        record(
+            11,
+            "Penyelesaian reservasi dengan penalti & blokir aksi ulang",
+            refund > 0 and st_blk and svc.get_unit("SE-1").total_nights_occupied == 3,
+        )
+
+        # 12. Persistensi JSON & identitas Aggregation pasca-reload
+        reloaded = ResortBookingService(storage=storage, auto_save=False)
+        reloaded.load_data()
+        r_res = reloaded.get_reservation(res.reservation_id)
+        same_identity = (
+            r_res.guest is reloaded.get_guest("G-1")
+            and r_res.unit is reloaded.get_unit("SE-1")
+            and r_res.concierge is reloaded.get_concierge("C-1")
+        )
+        record(12, "Persistensi JSON & identitas Aggregation pasca-reload", same_identity)
+
+        # 13. JSON rusak & ekspor CSV
+        bad_file = Path(tmp_dir) / "bad.json"
+        bad_file.write_text("{corrupt", encoding="utf-8")
+        corr_ok = False
+        try:
+            JsonResortStorage(bad_file).load_all()
+        except DataCorruptionError:
+            corr_ok = True
+        csv_out = storage.export_reservations_csv(svc.reservations, Path(tmp_dir) / "report.csv")
+        record(13, "Recovery JSON rusak & ekspor CSV lengkap", corr_ok and csv_out.exists() and csv_out.stat().st_size > 0)
+
+    # 14. Verifikasi seed data & komparasi polimorfik
+    seed_svc = ResortBookingService(storage=None, auto_save=False)
+    seed_svc.seed_default_data()
+    comp = seed_svc.compare_unit_efficiency(nights=4, kwh_per_night=18.0)
+    record(14, "Analitik komparasi polimorfik 6 unit awal", len(comp) == 6)
+
+    return results
+
+
+if __name__ == "__main__":
+    passed = run_all_tests()
+    print(f"Total skenario LULUS: {len(passed)}/{len(passed)}")
+    for num, name, status in passed:
+        print(f"  [{num:02d}] {status} - {name}")

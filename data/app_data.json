@@ -1,0 +1,162 @@
+{
+  "schema_version": "1.0",
+  "saved_at": "2026-12-23T11:04:32",
+  "units": [
+    {
+      "unit_type": "solar_eco",
+      "unit_id": "SE-001",
+      "unit_code": "ECO-101 A",
+      "name": "Bunaken Solar Garden Villa",
+      "tier": "Deluxe",
+      "nightly_rate": 1250000.0,
+      "max_guests": 2,
+      "total_nights_occupied": 0,
+      "deposit_balance": 1704000.0,
+      "is_available": false,
+      "facility_spec": {
+        "solar_kwp": 5.5,
+        "battery_kwh": 12.0,
+        "inverter_efficiency_pct": 95.0,
+        "rainwater_harvest_pct": 50.0
+      }
+    },
+    {
+      "unit_type": "solar_eco",
+      "unit_id": "SE-002",
+      "unit_code": "ECO-102 B",
+      "name": "Tomohon Highland Eco Lodge",
+      "tier": "Executive",
+      "nightly_rate": 1750000.0,
+      "max_guests": 4,
+      "total_nights_occupied": 0,
+      "deposit_balance": 0.0,
+      "is_available": true,
+      "facility_spec": {
+        "solar_kwp": 7.5,
+        "battery_kwh": 18.0,
+        "inverter_efficiency_pct": 95.0,
+        "rainwater_harvest_pct": 60.0
+      }
+    },
+    {
+      "unit_type": "grid_hvac",
+      "unit_id": "GH-001",
+      "unit_code": "STD-201 A",
+      "name": "Manado Bay Superior Room",
+      "tier": "Standard",
+      "nightly_rate": 850000.0,
+      "max_guests": 2,
+      "total_nights_occupied": 0,
+      "deposit_balance": 0.0,
+      "is_available": true,
+      "facility_spec": {
+        "hvac_btu": 12000,
+        "power_factor": 0.84,
+        "genset_liters_per_hour": 0.8,
+        "tariff_tier": "B-2 Bisnis"
+      }
+    },
+    {
+      "unit_type": "grid_hvac",
+      "unit_id": "GH-002",
+      "unit_code": "STD-202 B",
+      "name": "Boulevard Executive Suite",
+      "tier": "Executive",
+      "nightly_rate": 1600000.0,
+      "max_guests": 3,
+      "total_nights_occupied": 0,
+      "deposit_balance": 0.0,
+      "is_available": true,
+      "facility_spec": {
+        "hvac_btu": 24000,
+        "power_factor": 0.86,
+        "genset_liters_per_hour": 1.4,
+        "tariff_tier": "B-2 Bisnis"
+      }
+    },
+    {
+      "unit_type": "solar_eco",
+      "unit_id": "SE-PRES-01",
+      "unit_code": "VLA-901 P",
+      "name": "Bunaken Sunset Eco Presidential",
+      "tier": "Presidential",
+      "nightly_rate": 3800000.0,
+      "max_guests": 6,
+      "total_nights_occupied": 0,
+      "deposit_balance": 0.0,
+      "is_available": true,
+      "facility_spec": {
+        "solar_kwp": 12.0,
+        "battery_kwh": 30.0,
+        "inverter_efficiency_pct": 97.0,
+        "rainwater_harvest_pct": 65.0
+      }
+    },
+    {
+      "unit_type": "grid_hvac",
+      "unit_id": "GH-PRES-01",
+      "unit_code": "STD-902 P",
+      "name": "Klabat Sky Presidential Suite",
+      "tier": "Presidential",
+      "nightly_rate": 3650000.0,
+      "max_guests": 4,
+      "total_nights_occupied": 0,
+      "deposit_balance": 0.0,
+      "is_available": true,
+      "facility_spec": {
+        "hvac_btu": 36000,
+        "power_factor": 0.9,
+        "genset_liters_per_hour": 1.8,
+        "tariff_tier": "B-3 Tegangan Menengah"
+      }
+    }
+  ],
+  "guests": [
+    {
+      "person_id": "GST-001",
+      "full_name": "Natanael Malangkaemba",
+      "phone": "081243001122",
+      "identity_no": "7171021203050001",
+      "deposit_balance": 13296000.0
+    },
+    {
+      "person_id": "GST-002",
+      "full_name": "Clarissa Sondakh",
+      "phone": "085240998877",
+      "identity_no": "7171055508040003",
+      "deposit_balance": 8000000.0
+    }
+  ],
+  "concierges": [
+    {
+      "person_id": "CNC-001",
+      "full_name": "Daniel Rantung",
+      "phone": "081355667788",
+      "certification_code": "HOSP-MANADO-01",
+      "daily_service_fee": 250000.0,
+      "is_available": false
+    },
+    {
+      "person_id": "CNC-002",
+      "full_name": "Feiby Lumempow",
+      "phone": "081244559900",
+      "certification_code": "HOSP-MANADO-02",
+      "daily_service_fee": 300000.0,
+      "is_available": true
+    }
+  ],
+  "reservations": [
+    {
+      "reservation_id": "RES-001",
+      "guest_id": "GST-001",
+      "unit_id": "SE-001",
+      "concierge_id": "CNC-001",
+      "nights": 4,
+      "deposit_balance": 1704000.0,
+      "total_fee": 5680000.0,
+      "status": "ACTIVE",
+      "created_at": "2026-12-23T11:04:32",
+      "damage_penalty": 0.0
+    }
+  ]
+}
